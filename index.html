@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FeedSim — Algorithm Classroom Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161922;
+    --surface2: #1e2330;
+    --border: #2a3045;
+    --accent: #00e5ff;
+    --accent2: #ff3d71;
+    --accent3: #a855f7;
+    --accent4: #22c55e;
+    --text: #e8ecf4;
+    --text-dim: #7a88a8;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Nunito', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(13,15,20,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 20px; height: 56px;
+  }
+  #topbar .logo {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: -1px;
+    white-space: nowrap;
+  }
+  #topbar .logo span { color: var(--accent2); }
+
+  .bubble-bar-wrap {
+    flex: 1;
+    display: flex; align-items: center; gap: 10px;
+    min-width: 0;
+  }
+  .bubble-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .bubble-track {
+    flex: 1;
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bubble-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease, background 0.6s ease;
+    background: var(--accent4);
+  }
+  .bubble-pct {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .topbar-btns { display: flex; gap: 8px; }
+  .btn {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 0.75rem;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+  .btn-accent {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-accent:hover { filter: brightness(1.15); }
+  .btn-danger {
+    background: var(--accent2);
+    color: #fff;
+  }
+  .btn-pause {
+    background: #f59e0b;
+    color: #000;
+    font-size: 0.85rem;
+    padding: 6px 14px;
+  }
+
+  /* ── LAYOUT ── */
+  #layout {
+    display: flex;
+    padding-top: 56px;
+    min-height: 100vh;
+  }
+
+  /* ── FEED ── */
+  #feed-col {
+    flex: 0 0 420px;
+    max-width: 420px;
+    padding: 20px 16px;
+    display: flex; flex-direction: column; gap: 16px;
+    margin: 0 auto;
+  }
+
+  @media (max-width: 900px) {
+    #feed-col { flex: 1; max-width: 100%; }
+    #panel-col { display: none; }
+  }
+
+  /* algo toggle strip */
+  #algo-strip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  #algo-strip .strip-label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    flex: 1;
+  }
+  .toggle-group {
+    display: flex; border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .toggle-opt {
+    padding: 5px 12px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    transition: all 0.15s;
+    font-family: var(--sans);
+  }
+  .toggle-opt.active {
+    background: var(--accent);
+    color: #000;
+  }
+
+  /* post card */
+  .post-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    animation: slideIn 0.35s ease;
+    transition: border-color 0.2s;
+  }
+  .post-card:hover { border-color: var(--accent3); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .post-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px 10px;
+  }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .post-user { font-weight: 700; font-size: 0.85rem; }
+  .post-time { font-size: 0.7rem; color: var(--text-dim); margin-top: 2px; }
+
+  .why-badge {
+    margin-left: auto;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 0.62rem;
+    font-family: var(--mono);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .why-badge:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .post-image {
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 6rem;
+    position: relative;
+    user-select: none;
+  }
+
+  .score-chip {
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(0,0,0,0.7);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+  }
+  .score-chip.hot { color: var(--accent); border-color: var(--accent); }
+
+  .post-caption {
+    padding: 10px 14px 6px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .post-tags {
+    padding: 0 14px 10px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .tag {
+    background: var(--surface2);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--text-dim);
+  }
+
+  .post-actions {
+    display: flex; gap: 0;
+    border-top: 1px solid var(--border);
+  }
+  .action-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: var(--sans);
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.15s;
+    border-right: 1px solid var(--border);
+  }
+  .action-btn:last-child { border-right: none; }
+  .action-btn:hover { background: var(--surface2); }
+  .action-btn.liked { color: var(--accent2); }
+  .action-btn .icon { font-size: 1rem; }
+
+  /* why tooltip */
+  .why-panel {
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: var(--text-dim);
+    display: none;
+    font-family: var(--mono);
+  }
+  .why-panel.open { display: block; }
+  .why-panel .why-title {
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .why-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .why-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; }
+  .why-bar { height: 4px; border-radius: 2px; background: var(--accent); }
+
+  /* load more */
+  #load-more {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 700;
+    transition: all 0.2s;
+  }
+  #load-more:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── SIDE PANEL ── */
+  #panel-col {
+    flex: 1;
+    padding: 20px 20px 20px 0;
+    display: flex; flex-direction: column; gap: 16px;
+    max-width: 340px;
+  }
+
+  .panel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .panel-title {
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  .panel-body { padding: 14px 16px; }
+
+  /* Interest bars */
+  .interest-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 10px;
+  }
+  .interest-emoji { font-size: 1.1rem; width: 24px; text-align: center; }
+  .interest-name {
+    font-size: 0.75rem;
+    font-family: var(--mono);
+    width: 70px;
+    color: var(--text-dim);
+  }
+  .interest-track {
+    flex: 1; height: 6px;
+    background: var(--surface2);
+    border-radius: 3px; overflow: hidden;
+  }
+  .interest-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .interest-score {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    width: 20px;
+    text-align: right;
+  }
+
+  /* Data trace log */
+  #data-log {
+    max-height: 180px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .log-entry {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    padding: 4px 6px;
+    background: var(--surface2);
+    border-radius: 4px;
+    border-left: 2px solid var(--border);
+    animation: slideIn 0.2s ease;
+  }
+  .log-entry.like { border-left-color: var(--accent2); color: var(--text); }
+  .log-entry.skip { border-left-color: var(--text-dim); }
+  .log-entry.view { border-left-color: var(--accent3); }
+
+  /* Bubble breakdown */
+  .bubble-breakdown { display: flex; flex-direction: column; gap: 6px; }
+  .bb-row { display: flex; align-items: center; gap: 8px; }
+  .bb-name { font-family: var(--mono); font-size: 0.65rem; color: var(--text-dim); width: 60px; }
+  .bb-track { flex: 1; height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+  .bb-fill { height: 100%; border-radius: 5px; transition: width 0.5s ease; }
+  .bb-pct { font-family: var(--mono); font-size: 0.65rem; color: var(--text-dim); width: 30px; text-align: right; }
+
+  /* Teacher panel overlay */
+  #teacher-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(8px);
+    align-items: center; justify-content: center;
+  }
+  #teacher-overlay.open { display: flex; }
+  .teacher-modal {
+    background: var(--surface);
+    border: 2px solid #f59e0b;
+    border-radius: 20px;
+    padding: 32px 36px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+  }
+  .teacher-modal h2 {
+    font-family: var(--mono);
+    color: #f59e0b;
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+  }
+  .teacher-modal p {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  .teacher-modal .big-emoji { font-size: 3rem; margin-bottom: 12px; }
+  .discuss-qs { text-align: left; margin-bottom: 20px; }
+  .discuss-qs .q {
+    background: var(--surface2);
+    border-left: 3px solid #f59e0b;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  /* pause banner */
+  #pause-banner {
+    display: none;
+    position: fixed; top: 56px; left: 0; right: 0; z-index: 99;
+    background: #f59e0b;
+    color: #000;
+    text-align: center;
+    padding: 8px;
+    font-weight: 900;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+  }
+  #pause-banner.active { display: block; }
+
+  /* reset confirm */
+  #reset-confirm {
+    display: none;
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,0.8);
+    align-items: center; justify-content: center;
+  }
+  #reset-confirm.open { display: flex; }
+  .confirm-box {
+    background: var(--surface);
+    border: 2px solid var(--accent2);
+    border-radius: 16px;
+    padding: 28px 32px;
+    text-align: center;
+    max-width: 360px;
+  }
+  .confirm-box h3 { margin-bottom: 8px; color: var(--accent2); }
+  .confirm-box p { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 20px; }
+  .confirm-btns { display: flex; gap: 12px; justify-content: center; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">Feed<span>Sim</span></div>
+
+  <div class="bubble-bar-wrap">
+    <span class="bubble-label">FILTER BUBBLE</span>
+    <div class="bubble-track">
+      <div class="bubble-fill" id="bubble-fill" style="width:0%"></div>
+    </div>
+    <span class="bubble-pct" id="bubble-pct">0%</span>
+  </div>
+
+  <div class="topbar-btns">
+    <button class="btn btn-pause" id="pause-btn" onclick="togglePause()">⏸ TEACHER PAUSE</button>
+    <button class="btn btn-ghost" onclick="openReset()">↺ Reset</button>
+  </div>
+</div>
+
+<div id="pause-banner">⏸ CLASS DISCUSSION TIME — SCROLL PAUSED</div>
+
+<!-- LAYOUT -->
+<div id="layout">
+
+  <!-- FEED -->
+  <div id="feed-col">
+
+    <div id="algo-strip">
+      <div class="strip-label">ALGORITHM MODE:</div>
+      <div class="toggle-group">
+        <button class="toggle-opt active" id="tog-personal" onclick="setAlgo('personalized')">Personalized</button>
+        <button class="toggle-opt" id="tog-random" onclick="setAlgo('random')">Random</button>
+      </div>
+    </div>
+
+    <div id="posts-container"></div>
+    <div id="load-more" onclick="loadMorePosts()">+ Load more posts</div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div id="panel-col">
+
+    <!-- Interest Profile -->
+    <div class="panel-card">
+      <div class="panel-title"><div class="dot"></div> YOUR INTEREST PROFILE</div>
+      <div class="panel-body" id="interest-panel"></div>
+    </div>
+
+    <!-- Filter Bubble Breakdown -->
+    <div class="panel-card">
+      <div class="panel-title"><div class="dot" style="background:var(--accent3)"></div> FEED COMPOSITION</div>
+      <div class="panel-body">
+        <div class="bubble-breakdown" id="bubble-breakdown"></div>
+        <p style="font-size:0.68rem;color:var(--text-dim);margin-top:10px;font-family:var(--mono);line-height:1.5">
+          A <span style="color:var(--accent)">filter bubble</span> forms when one topic dominates your feed, hiding other perspectives.
+        </p>
+      </div>
+    </div>
+
+    <!-- Data Trace -->
+    <div class="panel-card">
+      <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div> DATA TRACE LOG</div>
+      <div class="panel-body" style="padding:10px 12px">
+        <div id="data-log">
+          <div class="log-entry view">[ system ] FeedSim started — no data sent anywhere</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- TEACHER OVERLAY -->
+<div id="teacher-overlay">
+  <div class="teacher-modal">
+    <div class="big-emoji">🧠</div>
+    <h2>CLASS DISCUSSION</h2>
+    <p>The feed is paused. Use these questions to guide conversation:</p>
+    <div class="discuss-qs">
+      <div class="q">❓ What types of posts showed up most in your feed? Why?</div>
+      <div class="q">❓ How did your "Filter Bubble %" change as you used the app?</div>
+      <div class="q">❓ Switch to Random mode. What's different? Is that better or worse?</div>
+      <div class="q">❓ What information was the algorithm collecting about you?</div>
+      <div class="q">❓ Who benefits when the algorithm keeps you scrolling?</div>
+    </div>
+    <button class="btn btn-pause" onclick="togglePause()">▶ Resume Feed</button>
+  </div>
+</div>
+
+<!-- RESET CONFIRM -->
+<div id="reset-confirm">
+  <div class="confirm-box">
+    <h3>Reset Profile?</h3>
+    <p>This will clear your interest data and start fresh. Your feed will go back to random.</p>
+    <div class="confirm-btns">
+      <button class="btn btn-ghost" onclick="closeReset()">Cancel</button>
+      <button class="btn btn-danger" onclick="doReset()">Yes, Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// POST DATA — all content is fictional / safe
+// ══════════════════════════════════════════════
+const ALL_POSTS = [
+  // GAMING
+  { id:1,  user:'pixel_pete',    avatar:'🎮', bg:'linear-gradient(135deg,#1a1a2e,#16213e)',  emoji:'🕹️',  caption:'Finally beat the final boss after 47 tries 😤 No spoilers but the ending is WILD',        tags:['gaming','strategy'],      category:'gaming'  },
+  { id:2,  user:'controller_k', avatar:'🦊', bg:'linear-gradient(135deg,#0d1117,#1c2a1a)',  emoji:'🏆',  caption:'Hit Diamond rank! The grind was real. Who else is climbing this season?',               tags:['gaming','competitive'],   category:'gaming'  },
+  { id:3,  user:'indie_dev_lia',avatar:'🐱', bg:'linear-gradient(135deg,#1a0a2e,#2d1b69)',  emoji:'🛠️',  caption:'Building my first game in Python. Day 23. It actually... runs?? 😭',                   tags:['gaming','coding'],        category:'gaming'  },
+  // SPORTS
+  { id:4,  user:'track_star_r', avatar:'⚡', bg:'linear-gradient(135deg,#1a0000,#3d1a00)',  emoji:'🏃',  caption:'PR day! Dropped 4 seconds off my mile time. The early morning runs are paying off 💪',  tags:['sports','fitness'],       category:'sports'  },
+  { id:5,  user:'hoops_daily',  avatar:'🏀', bg:'linear-gradient(135deg,#0a1628,#1a3a5c)',  emoji:'🏀',  caption:'Watched the overtime finish LIVE. That buzzer beater will go down in history 🔥',        tags:['sports','basketball'],    category:'sports'  },
+  { id:6,  user:'swim_coach_m', avatar:'🌊', bg:'linear-gradient(135deg,#001a2e,#003d5b)',  emoji:'🏊',  caption:'Technique tip: your flip turn is where most swimmers lose time. Here\'s the fix 👇',    tags:['sports','swimming'],      category:'sports'  },
+  // MUSIC
+  { id:7,  user:'loop_station', avatar:'🎵', bg:'linear-gradient(135deg,#1a0020,#3d004d)',  emoji:'🎧',  caption:'This song has been on repeat for 3 days straight. Something about the bassline hits different at night', tags:['music','vibes'],   category:'music'   },
+  { id:8,  user:'beatmaker_t',  avatar:'🎹', bg:'linear-gradient(135deg,#0a0a0a,#2a1a3e)',  emoji:'🎹',  caption:'Produced this beat in 2 hours. What genre should I release it as? Drop in comments',    tags:['music','production'],     category:'music'   },
+  { id:9,  user:'choir_nerd',   avatar:'🎶', bg:'linear-gradient(135deg,#1a1000,#3d2800)',  emoji:'🎤',  caption:'Regional competition results just dropped. Our school took 2nd place!! So proud of this group', tags:['music','choir'],     category:'music'   },
+  // FOOD
+  { id:10, user:'lunch_lab',    avatar:'🍳', bg:'linear-gradient(135deg,#1a0a00,#3d2000)',  emoji:'🌮',  caption:'Tried making tacos from scratch. Took forever but honestly? Restaurant quality at home 🤌', tags:['food','cooking'],        category:'food'    },
+  { id:11, user:'boba_hunter',  avatar:'🧋', bg:'linear-gradient(135deg,#0a0020,#20004d)',  emoji:'🧋',  caption:'Ranked every boba spot in the city. Controversial opinion inside 👀',                    tags:['food','reviews'],         category:'food'    },
+  { id:12, user:'veggie_vibes', avatar:'🥦', bg:'linear-gradient(135deg,#001a00,#003d00)',  emoji:'🥗',  caption:'Plant-based for 30 days. Here\'s what actually changed (not just what influencers say)',  tags:['food','health'],          category:'food'    },
+  // ART
+  { id:13, user:'sketch_daily', avatar:'✏️', bg:'linear-gradient(135deg,#1a001a,#3d003d)',  emoji:'🎨',  caption:'Drew for 100 consecutive days. Day 1 vs Day 100. Growth is real if you just keep going',  tags:['art','challenge'],        category:'art'     },
+  { id:14, user:'pixel_canvas', avatar:'🖼️', bg:'linear-gradient(135deg,#0a1a2e,#1a2e4d)',  emoji:'🖥️',  caption:'Made this digital piece using only free tools. Full tutorial coming this weekend',         tags:['art','digital','tutorial'],category:'art'    },
+  { id:15, user:'clay_works',   avatar:'🏺', bg:'linear-gradient(135deg,#2e1a0a,#4d2e10)',  emoji:'🏺',  caption:'First successful pottery bowl! My first 8 attempts collapsed 😂 But this one survived the kiln', tags:['art','crafts'],      category:'art'     },
+  // SCIENCE
+  { id:16, user:'space_notes',  avatar:'🚀', bg:'linear-gradient(135deg,#00001a,#00003d)',  emoji:'🌌',  caption:'The James Webb image dropped today and I cannot stop staring at it. 13 BILLION light years away', tags:['science','space'],  category:'science' },
+  { id:17, user:'bio_nerd_sam', avatar:'🔬', bg:'linear-gradient(135deg,#001a10,#003d20)',  emoji:'🧬',  caption:'Did a DNA extraction at home using just dish soap and salt. Science is wild',             tags:['science','biology','diy'],category:'science' },
+  { id:18, user:'weather_nerd', avatar:'🌩️', bg:'linear-gradient(135deg,#0a0a1a,#1a1a3d)',  emoji:'⚡',  caption:'Chased my first thunderstorm last night. Got this lightning shot on a phone. No filter.',  tags:['science','weather'],      category:'science' },
+  // NATURE
+  { id:19, user:'trail_logs',   avatar:'🌿', bg:'linear-gradient(135deg,#001a00,#003d10)',  emoji:'🏕️',  caption:'Hiked 12 miles to reach this lake. Zero phone signal for 8 hours. Best day in months',   tags:['nature','hiking'],        category:'nature'  },
+  { id:20, user:'bird_watch_c', avatar:'🦅', bg:'linear-gradient(135deg,#0a1a2e,#1a2e1a)',  emoji:'🦜',  caption:'Spotted 4 new species this morning. Started birding as a joke, now I\'m obsessed',        tags:['nature','birding'],       category:'nature'  },
+  { id:21, user:'ocean_eye',    avatar:'🐠', bg:'linear-gradient(135deg,#00101a,#001a3d)',  emoji:'🌊',  caption:'Snorkeled for the first time. The coral reef ecosystem is like a whole other planet',     tags:['nature','ocean'],         category:'nature'  },
+  // TECH
+  { id:22, user:'code_diary',   avatar:'💻', bg:'linear-gradient(135deg,#0a001a,#1a003d)',  emoji:'🖥️',  caption:'Wrote my first 100-line JavaScript program today. It actually does something useful 😎',    tags:['tech','coding'],          category:'tech'    },
+  { id:23, user:'ai_curious',   avatar:'🤖', bg:'linear-gradient(135deg,#001a1a,#003d3d)',  emoji:'🤖',  caption:'Tested 5 different AI tools for homework help. Honest review: they\'re tools, not brains', tags:['tech','ai'],              category:'tech'    },
+  { id:24, user:'cyber_sec_j',  avatar:'🔐', bg:'linear-gradient(135deg,#1a1000,#3d2800)',  emoji:'🔒',  caption:'Your password is probably in a leaked database. Here\'s how to check (safely)',           tags:['tech','security'],        category:'tech'    },
+];
+
+const CATEGORIES = ['gaming','sports','music','food','art','science','nature','tech'];
+const CAT_COLORS = {
+  gaming:'#a855f7', sports:'#f97316', music:'#ec4899',
+  food:'#f59e0b', art:'#00e5ff', science:'#22c55e',
+  nature:'#34d399', tech:'#3b82f6'
+};
+const CAT_EMOJI = {
+  gaming:'🎮', sports:'⚡', music:'🎵',
+  food:'🍳', art:'🎨', science:'🔬',
+  nature:'🌿', tech:'💻'
+};
+
+// ══════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════
+let interests = {};    // category → score
+let feedCounts = {};   // category → shown count
+let totalShown = 0;
+let likedPosts = new Set();
+let shownPostIds = new Set();
+let algoMode = 'personalized';
+let paused = false;
+
+CATEGORIES.forEach(c => { interests[c] = 0; feedCounts[c] = 0; });
+
+// ══════════════════════════════════════════════
+// ALGORITHM
+// ══════════════════════════════════════════════
+function scorePost(post) {
+  if (algoMode === 'random') return Math.random();
+  let score = Math.random() * 0.3; // baseline noise
+  post.tags.forEach(tag => {
+    CATEGORIES.forEach(cat => {
+      if (tag === cat || post.category === cat) {
+        score += (interests[cat] || 0) * 0.8;
+      }
+    });
+  });
+  return score;
+}
+
+function getNextPosts(count) {
+  const pool = ALL_POSTS.filter(p => !shownPostIds.has(p.id));
+  if (pool.length === 0) return [];
+  const scored = pool.map(p => ({ post: p, score: scorePost(p) }))
+    .sort((a,b) => b.score - a.score);
+  return scored.slice(0, count).map(s => s.post);
+}
+
+// ══════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════
+function renderPost(post) {
+  const matchScore = Math.round(scorePost(post) * 100);
+  const isHot = matchScore > 40 && algoMode === 'personalized';
+
+  const card = document.createElement('div');
+  card.className = 'post-card';
+  card.dataset.postId = post.id;
+
+  const whyLines = buildWhyLines(post);
+
+  card.innerHTML = `
+    <div class="post-header">
+      <div class="avatar" style="background:${CAT_COLORS[post.category]}22;border:1px solid ${CAT_COLORS[post.category]}44">
+        ${post.avatar}
+      </div>
+      <div>
+        <div class="post-user">@${post.user}</div>
+        <div class="post-time">${randomTime()}</div>
+      </div>
+      <button class="why-badge" onclick="toggleWhy(${post.id})">🔍 Why this?</button>
+    </div>
+
+    <div class="post-image" style="background:${post.bg}">
+      <div style="font-size:5rem">${post.emoji}</div>
+      <div class="score-chip ${isHot?'hot':''}">
+        ${algoMode==='personalized' ? `match: ${matchScore}%` : 'random'}
+      </div>
+    </div>
+
+    <div class="post-caption">${post.caption}</div>
+    <div class="post-tags">
+      ${post.tags.map(t=>`<span class="tag" style="border:1px solid ${CAT_COLORS[post.category]}44;color:${CAT_COLORS[post.category]}">#${t}</span>`).join('')}
+    </div>
+
+    <div class="post-actions">
+      <button class="action-btn ${likedPosts.has(post.id)?'liked':''}" id="like-btn-${post.id}" onclick="handleLike(${post.id})">
+        <span class="icon">${likedPosts.has(post.id)?'❤️':'🤍'}</span> Like
+      </button>
+      <button class="action-btn" onclick="handleComment(${post.id})">
+        <span class="icon">💬</span> Comment
+      </button>
+      <button class="action-btn" onclick="handleSkip(${post.id})">
+        <span class="icon">⏭️</span> Skip
+      </button>
+    </div>
+
+    <div class="why-panel" id="why-${post.id}">
+      <div class="why-title">🔍 WHY THE ALGORITHM CHOSE THIS POST</div>
+      ${whyLines}
+    </div>
+  `;
+
+  return card;
+}
+
+function buildWhyLines(post) {
+  const cat = post.category;
+  const score = interests[cat] || 0;
+
+  if (algoMode === 'random') {
+    return `<div style="color:var(--text-dim)">Mode is set to <span style="color:var(--accent)">Random</span> — posts are shuffled with no personalization. Everyone sees a similar mix.</div>`;
+  }
+
+  let html = `<div style="margin-bottom:8px;color:var(--text)">Category: <span style="color:${CAT_COLORS[cat]}">${cat.toUpperCase()}</span></div>`;
+
+  if (score > 0) {
+    const pct = Math.min(100, score * 20);
+    html += `
+      <div class="why-row">
+        <span style="font-size:0.65rem;color:var(--text-dim);width:120px">You engaged with ${cat}:</span>
+        <div class="why-bar-wrap"><div class="why-bar" style="width:${pct}%;background:${CAT_COLORS[cat]}"></div></div>
+        <span style="font-size:0.65rem;color:${CAT_COLORS[cat]};width:20px">${score}x</span>
+      </div>`;
+  } else {
+    html += `<div style="color:var(--text-dim)">New category for you — shown randomly to explore your interests.</div>`;
+  }
+
+  html += `<div style="margin-top:8px;color:var(--text-dim);font-size:0.65rem;line-height:1.6">
+    The algorithm combined: engagement history + post popularity + tag matching → scored this post higher than others in your queue.
+  </div>`;
+  return html;
+}
+
+function randomTime() {
+  const mins = [2,5,11,18,23,37,44,52,61,78];
+  const m = mins[Math.floor(Math.random()*mins.length)];
+  return m < 60 ? `${m} min ago` : `${Math.round(m/60)}h ago`;
+}
+
+function toggleWhy(postId) {
+  const panel = document.getElementById(`why-${postId}`);
+  panel.classList.toggle('open');
+}
+
+// ══════════════════════════════════════════════
+// INTERACTIONS
+// ══════════════════════════════════════════════
+function handleLike(postId) {
+  if (paused) return;
+  const post = ALL_POSTS.find(p => p.id === postId);
+  if (!post) return;
+
+  if (likedPosts.has(postId)) {
+    likedPosts.delete(postId);
+    interests[post.category] = Math.max(0, (interests[post.category]||0) - 1);
+    addLog(`unlike`, `Removed like on @${post.user} [${post.category}]`);
+  } else {
+    likedPosts.add(postId);
+    interests[post.category] = (interests[post.category]||0) + 1;
+    addLog(`like`, `❤️ Liked @${post.user} → +1 ${post.category} interest`);
+  }
+
+  // update button
+  const btn = document.getElementById(`like-btn-${postId}`);
+  if (btn) {
+    btn.className = `action-btn ${likedPosts.has(postId)?'liked':''}`;
+    btn.innerHTML = `<span class="icon">${likedPosts.has(postId)?'❤️':'🤍'}</span> Like`;
+  }
+
+  updatePanels();
+}
+
+function handleComment(postId) {
+  if (paused) return;
+  const post = ALL_POSTS.find(p => p.id === postId);
+  interests[post.category] = (interests[post.category]||0) + 0.5;
+  addLog(`like`, `💬 Commented on @${post.user} → +0.5 ${post.category} signal`);
+  updatePanels();
+}
+
+function handleSkip(postId) {
+  if (paused) return;
+  const post = ALL_POSTS.find(p => p.id === postId);
+  addLog(`skip`, `⏭️ Skipped @${post.user} [${post.category}] — recorded as disinterest`);
+  // find card and fade out
+  document.querySelectorAll('.post-card').forEach(card => {
+    if (parseInt(card.dataset.postId) === postId) {
+      card.style.transition = 'opacity 0.3s, transform 0.3s';
+      card.style.opacity = '0';
+      card.style.transform = 'translateX(-20px)';
+      setTimeout(() => card.remove(), 300);
+    }
+  });
+}
+
+function loadMorePosts(count=3) {
+  const next = getNextPosts(count);
+  if (next.length === 0) {
+    document.getElementById('load-more').textContent = '✅ You\'ve seen all posts — reset to start over';
+    return;
+  }
+  const container = document.getElementById('posts-container');
+  next.forEach(post => {
+    shownPostIds.add(post.id);
+    feedCounts[post.category] = (feedCounts[post.category]||0) + 1;
+    totalShown++;
+    const card = renderPost(post);
+    container.appendChild(card);
+    addLog(`view`, `👁 Showed @${post.user} [${post.category}] — ${algoMode} rank`);
+  });
+  updatePanels();
+}
+
+// ══════════════════════════════════════════════
+// PANELS
+// ══════════════════════════════════════════════
+function updatePanels() {
+  updateInterestPanel();
+  updateBubblePanel();
+  updateBubbleBar();
+}
+
+function updateInterestPanel() {
+  const panel = document.getElementById('interest-panel');
+  const maxScore = Math.max(1, ...Object.values(interests));
+  panel.innerHTML = CATEGORIES.map(cat => {
+    const score = interests[cat] || 0;
+    const pct = (score / maxScore * 100).toFixed(0);
+    return `
+      <div class="interest-row">
+        <span class="interest-emoji">${CAT_EMOJI[cat]}</span>
+        <span class="interest-name">${cat}</span>
+        <div class="interest-track">
+          <div class="interest-fill" style="width:${pct}%;background:${CAT_COLORS[cat]}"></div>
+        </div>
+        <span class="interest-score">${score.toFixed(1)}</span>
+      </div>`;
+  }).join('');
+}
+
+function updateBubblePanel() {
+  const bd = document.getElementById('bubble-breakdown');
+  const total = Object.values(feedCounts).reduce((a,b)=>a+b,0) || 1;
+  const sorted = [...CATEGORIES].sort((a,b)=>(feedCounts[b]||0)-(feedCounts[a]||0));
+  bd.innerHTML = sorted.map(cat => {
+    const count = feedCounts[cat] || 0;
+    const pct = ((count/total)*100).toFixed(0);
+    return `
+      <div class="bb-row">
+        <span class="bb-name">${CAT_EMOJI[cat]} ${cat}</span>
+        <div class="bb-track">
+          <div class="bb-fill" style="width:${pct}%;background:${CAT_COLORS[cat]}"></div>
+        </div>
+        <span class="bb-pct">${pct}%</span>
+      </div>`;
+  }).join('');
+}
+
+function updateBubbleBar() {
+  const total = Object.values(feedCounts).reduce((a,b)=>a+b,0) || 1;
+  const maxCount = Math.max(...Object.values(feedCounts));
+  const dominance = (maxCount / total * 100);
+
+  // bubble severity: 0-100
+  const fill = document.getElementById('bubble-fill');
+  const pctEl = document.getElementById('bubble-pct');
+
+  fill.style.width = dominance + '%';
+  pctEl.textContent = Math.round(dominance) + '%';
+
+  if (dominance > 70) {
+    fill.style.background = '#ef4444';
+  } else if (dominance > 50) {
+    fill.style.background = '#f59e0b';
+  } else {
+    fill.style.background = '#22c55e';
+  }
+}
+
+// ══════════════════════════════════════════════
+// DATA LOG
+// ══════════════════════════════════════════════
+function addLog(type, msg) {
+  const log = document.getElementById('data-log');
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${type}`;
+  const t = new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  entry.textContent = `[${t}] ${msg}`;
+  log.insertBefore(entry, log.firstChild);
+  if (log.children.length > 30) log.removeChild(log.lastChild);
+}
+
+// ══════════════════════════════════════════════
+// CONTROLS
+// ══════════════════════════════════════════════
+function setAlgo(mode) {
+  algoMode = mode;
+  document.getElementById('tog-personal').className = `toggle-opt ${mode==='personalized'?'active':''}`;
+  document.getElementById('tog-random').className = `toggle-opt ${mode==='random'?'active':''}`;
+  addLog('view', `⚙️ Algorithm switched to ${mode.toUpperCase()} mode`);
+  updatePanels();
+}
+
+function togglePause() {
+  paused = !paused;
+  document.getElementById('teacher-overlay').className = paused ? 'open' : '';
+  document.getElementById('pause-banner').className = paused ? 'active' : '';
+  document.getElementById('pause-btn').textContent = paused ? '▶ RESUME' : '⏸ TEACHER PAUSE';
+}
+
+function openReset() {
+  document.getElementById('reset-confirm').className = 'open';
+}
+function closeReset() {
+  document.getElementById('reset-confirm').className = '';
+}
+function doReset() {
+  CATEGORIES.forEach(c => { interests[c] = 0; feedCounts[c] = 0; });
+  likedPosts.clear();
+  shownPostIds.clear();
+  totalShown = 0;
+  document.getElementById('posts-container').innerHTML = '';
+  document.getElementById('data-log').innerHTML = '<div class="log-entry view">[ system ] Profile reset — starting fresh</div>';
+  closeReset();
+  loadMorePosts(4);
+  updatePanels();
+  addLog('view','↺ All interest data cleared');
+}
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+loadMorePosts(4);
+updatePanels();
+</script>
+</body>
+</html>
